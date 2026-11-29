@@ -6,7 +6,7 @@
 // - `resolver` serves the issue panel and the project page UI.
 
 import * as resolverModule from '@forge/resolver';
-import { asApp, asUser, route } from '@forge/api';
+import { asApp, route } from '@forge/api';
 import { createService } from './backend/service.js';
 import { forgeJira, forgeStore, siteUrlFrom } from './backend/forge-adapters.js';
 import { HandoffError } from './core/issue.js';
@@ -55,25 +55,11 @@ function issueKeyFrom(payload) {
   return payload.issueKey || (payload.context && payload.context.jira && payload.context.jira.issueKey) || '';
 }
 
-async function displayName(accountId) {
-  if (!accountId) return null;
-  try {
-    const res = await asUser().requestJira(route`/rest/api/3/myself`, { headers: { Accept: 'application/json' } });
-    if (res.ok) return (await res.json()).displayName || null;
-  } catch (e) {
-    /* name is optional */
-  }
-  return null;
-}
-
 export const getIssueBrief = action((svc, p) => svc.getIssueBrief({ issueKey: issueKeyFrom(p) }));
 export const checkReadiness = action((svc, p) => svc.checkReadiness({ issueKey: issueKeyFrom(p) }));
 export const searchDecisions = action((svc, p) => svc.searchDecisions({ query: p.query, includeSuperseded: p.includeSuperseded, limit: p.limit }));
-export const recordDecision = action(async (svc, p, user) =>
-  svc.recordDecision(
-    { title: p.title, decision: p.decision, rationale: p.rationale, tags: p.tags, revisitBy: p.revisitBy, issueKey: p.issueKey || issueKeyFrom(p), supersedes: p.supersedes, source: p.source },
-    { accountId: user.accountId, displayName: await displayName(user.accountId) },
-  ),
+export const recordDecision = action((svc, p) =>
+  svc.recordDecision({ title: p.title, decision: p.decision, rationale: p.rationale, tags: p.tags, revisitBy: p.revisitBy, issueKey: p.issueKey || issueKeyFrom(p), supersedes: p.supersedes, source: p.source }),
 );
 export const postProgress = action((svc, p) =>
   svc.postProgress({ issueKey: issueKeyFrom(p), status: p.status, summary: p.summary, pullRequestUrl: p.pullRequestUrl, agentName: p.agentName }),
@@ -104,14 +90,14 @@ resolver.define('linkDecision', (req) => ui(req, (svc, p) => svc.linkDecision({ 
 resolver.define('unlinkDecision', (req) => ui(req, (svc, p) => svc.unlinkDecision({ issueKey: issueKeyOfReq(req), decisionId: p.decisionId })));
 resolver.define('confirmNoDecisions', (req) => ui(req, (svc, p) => svc.confirmNoDecisions({ issueKey: issueKeyOfReq(req), value: p.value !== false })));
 resolver.define('recordDecision', (req) =>
-  ui(req, async (svc, p, user) => svc.recordDecision({ ...p, issueKey: p.linkToIssue ? issueKeyOfReq(req) : p.issueKey }, { accountId: user.accountId, displayName: await displayName(user.accountId) })),
+  ui(req, (svc, p) => svc.recordDecision({ ...p, issueKey: p.linkToIssue ? issueKeyOfReq(req) : p.issueKey })),
 );
 resolver.define('listDecisions', (req) => ui(req, (svc) => svc.listDecisions({ includeSuperseded: true })));
 resolver.define('updateDecision', (req) => ui(req, (svc, p) => svc.updateDecision(p.id, p.patch || {})));
 resolver.define('deleteDecision', (req) => ui(req, (svc, p) => svc.deleteDecision(p.id)));
 resolver.define('readyQueue', (req) => ui(req, (svc, p) => svc.listReadyIssues({ projectKey: projectKeyOfReq(req), limit: p.limit || 30, includeNotReady: true })));
 resolver.define('loadSamples', (req) =>
-  ui(req, async (svc, p, user) => svc.loadSamples({ projectKey: projectKeyOfReq(req) }, { accountId: user.accountId, displayName: await displayName(user.accountId) })),
+  ui(req, (svc, p, user) => svc.loadSamples({ projectKey: projectKeyOfReq(req) }, { accountId: user.accountId })),
 );
 resolver.define('appInfo', (req) =>
   ui(req, async () => ({

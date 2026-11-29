@@ -8,7 +8,7 @@
 
 import { normalizeIssue, cleanIssueKey, HandoffError, isIssueKey } from '../core/issue.js';
 import { scoreReadiness, questionsFor, TEMPLATES } from '../core/readiness.js';
-import { newDecision, rankDecisions, findConflict, parseTags, isDueForReview } from '../core/decisions.js';
+import { newDecision, rankDecisions, findConflict, parseTags, isDueForReview, withoutPersonalData, hasPersonalData } from '../core/decisions.js';
 import { buildBrief } from '../core/brief.js';
 import { textToAdf, appendAdf } from '../core/adf.js';
 import { DEMO_ISSUES, DEMO_DECISIONS, SAMPLE_LABEL } from '../demo/data.js';
@@ -19,13 +19,23 @@ const PROGRESS_STATUSES = ['started', 'in progress', 'blocked', 'pull request op
 
 export function createService({ jira, store, now = () => new Date() }) {
   // ---------------------------------------------------------------- storage
+  // Records saved by older versions may still carry an author's name and
+  // account ID. Strip them on read and write the clean record back.
+  async function scrub(key, d) {
+    if (!hasPersonalData(d)) return d;
+    const clean = withoutPersonalData(d);
+    await store.set(key, clean);
+    return clean;
+  }
   async function allDecisions() {
-    return (await store.list(DECISION_PREFIX)).map((r) => r.value);
+    const rows = await store.list(DECISION_PREFIX);
+    return Promise.all(rows.map((r) => scrub(r.key, r.value)));
   }
   async function getDecision(id) {
-    const d = await store.get(DECISION_PREFIX + String(id || '').slice(0, 80));
+    const key = DECISION_PREFIX + String(id || '').slice(0, 80);
+    const d = await store.get(key);
     if (!d) throw new HandoffError(`No decision with id "${id}".`, 404);
-    return d;
+    return scrub(key, d);
   }
   async function issueMeta(key) {
     return (await store.get(ISSUE_PREFIX + key)) || { decisionIds: [], noDecisionsConfirmed: false };
@@ -112,8 +122,8 @@ export function createService({ jira, store, now = () => new Date() }) {
     }));
   }
 
-  async function recordDecision(input, user = {}) {
-    const d = newDecision(input || {}, { now: now(), accountId: user.accountId || null, authorName: user.displayName || null });
+  async function recordDecision(input) {
+    const d = newDecision(input || {}, { now: now() });
     if (input && input.issueKey && isIssueKey(input.issueKey)) {
       const key = cleanIssueKey(input.issueKey);
       await jira.getIssue(key); // checks the issue exists and the caller can see it
@@ -344,7 +354,7 @@ export function createService({ jira, store, now = () => new Date() }) {
     let decisions = 0;
     for (const d of DEMO_DECISIONS) {
       if (have.has(d.title)) continue;
-      const rec = newDecision({ ...d, source: 'Handoff sample data' }, { now: now(), accountId: user.accountId || null, authorName: user.displayName || 'Sample' });
+      const rec = newDecision({ ...d, source: 'Handoff sample data' }, { now: now() });
       await store.set(DECISION_PREFIX + rec.id, rec);
       decisions++;
     }
@@ -379,7 +389,6 @@ function publicDecision(d, now) {
     tags: d.tags,
     status: d.status,
     dueForReview: isDueForReview(d, now),
-    decidedBy: d.decidedBy,
     decidedAt: d.decidedAt,
     revisitBy: d.revisitBy,
     supersededBy: d.supersededBy,

@@ -11,7 +11,7 @@ async function setup() {
   const store = memoryStore();
   const svc = createService({ jira, store, now: () => NOW });
   const saved = [];
-  for (const d of DEMO_DECISIONS) saved.push(await svc.recordDecision(d, { accountId: 'acc-priya', displayName: 'Priya Shah' }));
+  for (const d of DEMO_DECISIONS) saved.push(await svc.recordDecision(d));
   return { jira, store, svc, saved };
 }
 
@@ -40,7 +40,7 @@ test('the agent loop: brief -> work -> progress -> decision', async () => {
   assert.match(text, /Pull request: https:\/\/github.com\/acme\/shop\/pull\/481/);
 
   // 4. It records a decision it made, linked to the issue.
-  const d = await svc.recordDecision({ title: 'Retry limit', decision: 'Allow at most 3 payment retries per checkout attempt.', rationale: 'Card networks flag more as suspicious.', tags: 'payments', issueKey: 'SHOP-12' }, { accountId: 'acc-agent', displayName: 'Sam Lee' });
+  const d = await svc.recordDecision({ title: 'Retry limit', decision: 'Allow at most 3 payment retries per checkout attempt.', rationale: 'Card networks flag more as suspicious.', tags: 'payments', issueKey: 'SHOP-12' });
   assert.deepEqual(d.linkedIssues, ['SHOP-12']);
   const after = await svc.checkReadiness({ issueKey: 'SHOP-12' });
   assert.equal(after.grade, 'Ready');
@@ -137,7 +137,7 @@ test('sample data loads once into a fresh project and scores as designed', async
   const jira = fakeJira([]);
   const store = memoryStore();
   const svc = createService({ jira, store, now: () => NOW });
-  const res = await svc.loadSamples({ projectKey: 'DEMO' }, { accountId: 'acc-me', displayName: 'Paddy' });
+  const res = await svc.loadSamples({ projectKey: 'DEMO' }, { accountId: 'acc-me' });
   assert.equal(res.created.length, 5);
   assert.equal(res.decisions, 3);
   const again = await svc.loadSamples({ projectKey: 'DEMO' }, { accountId: 'acc-me' });
@@ -163,4 +163,18 @@ test('loading samples again restores a missing sample link', async () => {
   const again = await svc.loadSamples({ projectKey: 'DEMO' }, { accountId: 'acc-me' });
   assert.equal(again.repaired, 1);
   assert.equal((await svc.loadSamples({ projectKey: 'DEMO' }, {})).repaired, 0);
+});
+
+test('no personal data is stored, and old records are cleaned on read', async () => {
+  const { store, svc } = await setup();
+  await svc.recordDecision({ title: 'Use Postgres', decision: 'Postgres for everything.' }, { accountId: 'acc-x', displayName: 'Someone' });
+  await svc.loadSamples({ projectKey: 'SHOP' }, { accountId: 'acc-me', displayName: 'Paddy' });
+  const stored = await store.list('');
+  const text = JSON.stringify(stored);
+  for (const bad of ['acc-x', 'Someone', 'Paddy', 'acc-priya', 'decidedBy']) assert.ok(!text.includes(bad), `store contains ${bad}`);
+  // A record written by an older version gets scrubbed when read.
+  await store.set('decision:legacy-0001', { id: 'legacy-0001', title: 'Old one', decision: 'Do the thing.', rationale: '', tags: [], status: 'active', links: [], decidedBy: 'Old Author', decidedByAccountId: 'acc-old', decidedAt: '2026-01-01' });
+  const listed = await svc.listDecisions();
+  assert.ok(!JSON.stringify(listed).includes('Old Author'));
+  assert.ok(!JSON.stringify(await store.list('')).includes('acc-old'), 'scrubbed copy written back');
 });

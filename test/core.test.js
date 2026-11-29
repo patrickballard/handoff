@@ -95,6 +95,7 @@ test('newDecision validates and normalises input', () => {
   assert.deepEqual(d.tags, ['db', 'storage']);
   assert.equal(d.decidedAt, '2026-11-29');
   assert.match(d.id, /^use-postgres-[0-9a-z]{4}$/);
+  assert.ok(!('decidedBy' in d) && !('decidedByAccountId' in d), 'no author stored');
 });
 
 test('forbidden terms are read from "do not use" style decisions', () => {

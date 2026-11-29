@@ -6,7 +6,7 @@ import { adfToText } from '../src/core/adf.js';
 
 const jira = fakeJira();
 const svc = createService({ jira, store: memoryStore() });
-for (const d of DEMO_DECISIONS) await svc.recordDecision(d, { displayName: 'Priya Shah' });
+for (const d of DEMO_DECISIONS) await svc.recordDecision(d);
 
 const step = (title, value) => {
   console.log(`\n=== ${title}\n`);

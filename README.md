@@ -87,13 +87,13 @@ skills/           rovo:skill used by the Brief Writer agent
 agent-skill/      open-source SKILL.md for third-party agents
 ```
 
-Each tool is one Forge `action`. The Rovo agent, the Rovo skill and the `rovo:mcp` server all point at the same actions, so Rovo chat and an external agent get identical answers. Decisions are stored in Forge KVS; nothing leaves Atlassian's platform. Handoff does not call Forge LLMs, so it costs nothing to run.
+Each tool is one Forge `action`. The Rovo agent, the Rovo skill and the `rovo:mcp` server all point at the same actions, so Rovo chat and an external agent get identical answers. Decisions are stored in Forge KVS and nothing leaves Atlassian's platform. Handoff stores no personal data: a decision records what, why and when, but not who. Handoff does not call Forge LLMs, so it costs nothing to run.
 
 ## Develop
 
 ```bash
 npm install
-npm test          # 29 tests, run without a site
+npm test          # 30 tests, run without a site
 npm run demo      # prints what an agent sees for the sample project
 forge deploy
 forge install --demo-site

@@ -160,7 +160,7 @@ function DecisionLog() {
       { key: d.title, content: <Stack space="space.025"><Text><Strong>{d.title}</Strong></Text><Text size="small" color="color.text.subtle">{d.tags.join(', ')}</Text></Stack> },
       { key: 'what', content: <Stack space="space.025"><Text size="small">{d.decision}</Text>{d.rationale && <Text size="small" color="color.text.subtle">Why: {d.rationale}</Text>}</Stack> },
       { key: 'status', content: <StatusLozenge decision={d} /> },
-      { key: d.decidedAt || '', content: <Text size="small">{[d.decidedAt, d.decidedBy].filter(Boolean).join(' · ')}</Text> },
+      { key: d.decidedAt || '', content: <Text size="small">{d.decidedAt}</Text> },
       { key: 'issues', content: <Text size="small">{(d.linkedIssues || []).join(', ') || '–'}</Text> },
       {
         key: 'actions',

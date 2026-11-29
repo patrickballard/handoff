@@ -45,8 +45,26 @@ function slug(text) {
 
 const MAX = { title: 120, decision: 1500, rationale: 2000, tag: 30 };
 
-/** Validate input from a form or an agent and build a decision record. */
-export function newDecision(input, { now = new Date(), accountId = null, authorName = null, random = Math.random } = {}) {
+// Fields older versions stored that identify a person. Handoff no longer
+// keeps any personal data, so these are stripped whenever a record is read.
+export const PERSONAL_FIELDS = ['decidedBy', 'decidedByAccountId'];
+
+export function withoutPersonalData(d) {
+  if (!d) return d;
+  const out = { ...d };
+  PERSONAL_FIELDS.forEach((f) => delete out[f]);
+  return out;
+}
+
+export function hasPersonalData(d) {
+  return !!d && PERSONAL_FIELDS.some((f) => f in d);
+}
+
+/**
+ * Validate input from a form or an agent and build a decision record.
+ * The record deliberately stores no author: no name and no account ID.
+ */
+export function newDecision(input, { now = new Date(), random = Math.random } = {}) {
   const title = String((input && input.title) || '').trim();
   const decision = String((input && input.decision) || '').trim();
   if (title.length < 3) throw new HandoffError('A decision needs a short title (at least 3 characters).');
@@ -67,8 +85,6 @@ export function newDecision(input, { now = new Date(), accountId = null, authorN
     tags,
     status: 'active',
     links: [],
-    decidedBy: authorName || null,
-    decidedByAccountId: accountId,
     decidedAt: now.toISOString().slice(0, 10),
     revisitBy,
     supersededBy: null,
@@ -198,6 +214,5 @@ function escapeRe(s) {
 /** Short one-line form used in briefs and tool output. */
 export function decisionLine(d) {
   const why = d.rationale ? ` Why: ${d.rationale}` : '';
-  const who = [d.decidedBy, d.decidedAt].filter(Boolean).join(', ');
-  return `${d.title}: ${d.decision}${why}${who ? ` (${who})` : ''}`;
+  return `${d.title}: ${d.decision}${why}${d.decidedAt ? ` (decided ${d.decidedAt})` : ''}`;
 }
