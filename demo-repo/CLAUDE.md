@@ -1,0 +1,1 @@
+This repo's work is tracked in Jira. Before working on any issue, use the Handoff MCP tools as described in the handoff skill: get the brief first, respect team decisions, and post progress to the issue.

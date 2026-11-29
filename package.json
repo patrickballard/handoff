@@ -1,0 +1,21 @@
+{
+  "name": "handoff",
+  "version": "1.0.0",
+  "description": "Agent-ready Jira issues: readiness checks, a team decision log, and MCP tools for coding agents. A Forge app for Codegeist 2026.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node scripts/demo.js",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "8.5.1",
+    "@forge/bridge": "7.4.0",
+    "@forge/kvs": "2.1.3",
+    "@forge/react": "12.6.0",
+    "@forge/resolver": "2.0.2",
+    "react": "^18.2.0"
+  }
+}

@@ -1,0 +1,263 @@
+modules:
+  jira:issuePanel:
+    - key: handoff-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Handoff
+      icon: resource:icons;handoff.svg
+
+  jira:projectPage:
+    - key: handoff-project-page
+      resource: project
+      resolver:
+        function: resolver
+      render: native
+      title: Handoff
+      icon: resource:icons;handoff.svg
+
+  # The six tools. Each one is a Forge action, so the same code serves the
+  # Rovo agent below and the Rovo MCP server for third-party agents.
+  action:
+    - key: list-ready-issues
+      name: List ready issues
+      function: listReadyIssuesFn
+      actionVerb: GET
+      description: |
+        List open To Do issues in a Jira project that are ready for a coding agent to pick up, best first.
+        Use this when someone asks what an agent (or they) could work on next.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example SHOP.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: How many issues to return (1-30, default 10).
+        includeNotReady:
+          title: Include issues that need work
+          type: boolean
+          required: false
+          description: Also return the issues that are not ready yet, with their biggest
+            gap.
+
+    - key: get-issue-brief
+      name: Get issue brief
+      function: getIssueBriefFn
+      actionVerb: GET
+      description: |
+        Get an agent-ready brief for a Jira issue: what and why, acceptance criteria, the team decisions that apply,
+        any clash with a decision, open questions, and how to report back. Call this before starting work on an issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example SHOP-12.
+
+    - key: check-readiness
+      name: Check issue readiness
+      function: checkReadinessFn
+      actionVerb: GET
+      description: |
+        Score how ready a Jira issue is for a coding agent (0-100) and list the gaps, each with a hint and a question for the reporter.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example SHOP-12.
+
+    - key: search-decisions
+      name: Search team decisions
+      function: searchDecisionsFn
+      actionVerb: GET
+      description: |
+        Search the team's decision log: what was decided, why, by whom and when. Use it before choosing a library,
+        pattern or approach, or when someone asks "did we decide this already?". An empty query lists the newest decisions.
+      inputs:
+        query:
+          title: Query
+          type: string
+          required: false
+          description: Words describing the topic, for example "client state management"
+            or "delivery dates".
+        includeSuperseded:
+          title: Include superseded
+          type: boolean
+          required: false
+          description: Also return decisions that have been replaced.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: How many decisions to return (1-25, default 8).
+
+    - key: record-decision
+      name: Record a team decision
+      function: recordDecisionFn
+      actionVerb: CREATE
+      description: |
+        Save a decision to the team's decision log, optionally linked to a Jira issue. Use it when the user or the agent
+        settles a choice others should know about. Only call it after the user has agreed to the wording.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: A short name, for example "No Redux for client state".
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: What was decided, in one or two sentences. Use "do not use X" or
+            "instead of X" when ruling something out.
+        rationale:
+          title: Rationale
+          type: string
+          required: false
+          description: Why it was decided.
+        tags:
+          title: Tags
+          type: string
+          required: false
+          description: Comma-separated tags, for example "frontend, state".
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: A Jira issue to link the decision to.
+        revisitBy:
+          title: Revisit by
+          type: string
+          required: false
+          description: Optional date (YYYY-MM-DD) when the decision should be looked at
+            again.
+        supersedes:
+          title: Supersedes
+          type: string
+          required: false
+          description: The id of an older decision this one replaces.
+
+    - key: post-progress
+      name: Post progress to an issue
+      function: postProgressFn
+      actionVerb: CREATE
+      description: |
+        Add a progress comment to a Jira issue when work starts, a pull request is opened, work is blocked, or it is done.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example SHOP-12.
+        status:
+          title: Status
+          type: string
+          required: true
+          description: One of started, in progress, blocked, pull request opened, ready
+            for review, done.
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: What happened, in a few sentences.
+        pullRequestUrl:
+          title: Pull request URL
+          type: string
+          required: false
+          description: An https link to the pull request, if there is one.
+        agentName:
+          title: Agent name
+          type: string
+          required: false
+          description: The name of the agent or tool posting the update, for example
+            "Claude Code".
+
+  rovo:mcp:
+    - key: handoff-mcp
+      name: Handoff
+      tools:
+        - list-ready-issues
+        - get-issue-brief
+        - check-readiness
+        - search-decisions
+        - record-decision
+        - post-progress
+
+  rovo:skill:
+    - key: handoff-brief-writer-skill
+      source:
+        dir: skills/handoff-brief-writer
+      dependencies:
+        tools:
+          - check-readiness
+          - get-issue-brief
+          - search-decisions
+          - record-decision
+
+  rovo:agent:
+    - key: handoff-brief-writer
+      name: Brief Writer
+      description: Turns vague Jira issues into briefs a coding agent can finish, and
+        keeps the team's decisions in the loop.
+      icon: resource:icons;handoff.svg
+      prompt: resource:agent;prompt.md
+      conversationStarters:
+        - Make this issue agent-ready
+        - What could an agent pick up in this project?
+        - Did we already decide anything about this?
+        - Record a decision from this conversation
+      actions:
+        - list-ready-issues
+        - get-issue-brief
+        - check-readiness
+        - search-decisions
+        - record-decision
+        - post-progress
+      skills:
+        - handoff-brief-writer-skill
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: listReadyIssuesFn
+      handler: index.listReadyIssues
+    - key: getIssueBriefFn
+      handler: index.getIssueBrief
+    - key: checkReadinessFn
+      handler: index.checkReadiness
+    - key: searchDecisionsFn
+      handler: index.searchDecisions
+    - key: recordDecisionFn
+      handler: index.recordDecision
+    - key: postProgressFn
+      handler: index.postProgress
+
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: project
+    path: src/frontend/project.jsx
+  - key: icons
+    path: static/icons
+  - key: agent
+    path: static/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/c762b7cd-d13f-4ab0-8f6b-0aba9d8942fa
